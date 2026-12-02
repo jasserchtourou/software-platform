@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { useStore, type AppState } from "@/lib/store";
-import { allScores, assessmentComplete, getModule, moduleStatus, nextModule, streak, unlockedCards } from "@/lib/learning";
+import { allScores, assessmentComplete, dueItems, getModule, moduleStatus, nextModule, streak, unlockedCards } from "@/lib/learning";
 import { MODULES } from "@/data/modules";
-import { isDue } from "@/lib/srs";
 import MentorExport from "@/components/MentorExport";
 
 export default function Dashboard() {
@@ -16,7 +15,7 @@ export default function Dashboard() {
   const verified = MODULES.filter((m) => moduleStatus(getModule(state, m.id)) === "verified").length;
   const learning = MODULES.filter((m) => moduleStatus(getModule(state, m.id)) === "learning").length;
   const cards = unlockedCards(state);
-  const due = cards.filter((c) => state.cards[c.id] && isDue(state.cards[c.id])).length;
+  const due = dueItems(state).length;
   const fresh = cards.filter((c) => !state.cards[c.id]).length;
   const next = nextModule(state);
   const gaps = scores.filter((s) => s.score !== null).sort((a, b) => a.score! - b.score!).slice(0, 3);
@@ -65,7 +64,7 @@ export default function Dashboard() {
           <h3 style={{ marginTop: 0 }}>Today</h3>
           <ul className="clean">
             {due > 0 && <li><Link href="/review">Review {due} due card{due > 1 ? "s" : ""}</Link> (10–15 min — do this first)</li>}
-            {next && <li>Continue <Link href={`/modules/${next.id}`}>Module {next.num}: {next.title}</Link></li>}
+            {next && <li>Continue <Link href={`/learn/${next.id}`}>the interactive lesson for Module {next.num}: {next.title}</Link> (diagrams, QCU/QCM, ordering, diagram completion)</li>}
             <li><Link href="/journal">Explain one concept in your own words</Link></li>
           </ul>
         </div>
@@ -87,9 +86,9 @@ export default function Dashboard() {
         <ol className="clean">
           <li><strong>Assess</strong>: an honest baseline per area, with your confidence compared against your actual score.</li>
           <li><strong>Roadmap</strong>: five phases ordered by dependency. Each module is set to deep, standard or fast-track from your score.</li>
-          <li><strong>Learn from a problem</strong>: every module starts with a realistic engineering problem, then teaches the concepts needed to solve it.</li>
-          <li><strong>Mastery gate</strong>: a module is only <em>verified</em> after you (1) study it, (2) explain it in your own words, (3) complete the practical challenge, and (4) pass a revision session. Reading is not enough.</li>
-          <li><strong>Remember</strong>: concepts become spaced-repetition cards that come back right before you&apos;d forget them.</li>
+          <li><strong>Learn interactively</strong>: every module starts from a real problem. Its lesson alternates concept cards and diagrams with exercises: QCU, QCM, put-in-order, match-the-pairs and complete-the-diagram. A ⇄ switch on each diagram toggles two-way request/response arrows.</li>
+          <li><strong>Mastery gate</strong>: a module is only <em>verified</em> after you (1) pass its lesson with ≥ 80% on the first try, (2) explain it in your own words, (3) complete the practical challenge, and (4) pass a shuffled revision.</li>
+          <li><strong>Remember</strong>: exercises you missed, plus concept cards, come back in your daily review right before you&apos;d forget them.</li>
           <li><strong>Build</strong>: eight projects. The main system evolves v1→v7, and every step is justified in an ADR.</li>
           <li><strong>Mentor loop</strong>: export your report and paste it into your Claude session for critical feedback.</li>
         </ol>

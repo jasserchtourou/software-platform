@@ -2,6 +2,9 @@ import { AREAS } from "@/data/areas";
 import { GLOSSARY } from "@/data/glossary";
 import { MODULES, moduleById } from "@/data/modules";
 import { PROJECTS } from "@/data/projects";
+import { ALL_EXERCISES } from "@/data/lessons";
+import type { Exercise } from "@/data/lessons/types";
+import { isDue } from "./srs";
 import type { AppState, ModuleProgress } from "./store";
 import { emptyModule } from "./store";
 
@@ -181,6 +184,21 @@ export function allCards(): Flashcard[] {
 
 export function unlockedCards(state: AppState) {
   return allCards().filter((c) => getModule(state, c.module).started);
+}
+
+export type ReviewItem =
+  | { type: "card"; id: string; module: string; card: Flashcard }
+  | { type: "exercise"; id: string; module: string; ex: Exercise };
+
+/** Items that are already scheduled and due now (flashcards + exercises). */
+export function dueItems(state: AppState): ReviewItem[] {
+  const cards: ReviewItem[] = unlockedCards(state)
+    .filter((c) => state.cards[c.id] && isDue(state.cards[c.id]))
+    .map((c) => ({ type: "card", id: c.id, module: c.module, card: c }));
+  const exs: ReviewItem[] = ALL_EXERCISES.filter(({ ex }) => state.cards[`x:${ex.id}`] && isDue(state.cards[`x:${ex.id}`])).map(
+    ({ module, ex }) => ({ type: "exercise", id: `x:${ex.id}`, module, ex }),
+  );
+  return [...exs, ...cards].sort((a, b) => state.cards[a.id].due.localeCompare(state.cards[b.id].due));
 }
 
 export function streak(state: AppState) {

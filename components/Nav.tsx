@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStore } from "@/lib/store";
-import { isDue } from "@/lib/srs";
-import { unlockedCards } from "@/lib/learning";
+import { dueItems } from "@/lib/learning";
 
 const LINKS = [
   { href: "/", label: "Dashboard" },
@@ -20,9 +19,7 @@ const LINKS = [
 export default function Nav() {
   const path = usePathname();
   const { state, ready } = useStore();
-  const due = ready
-    ? unlockedCards(state).filter((c) => state.cards[c.id] && isDue(state.cards[c.id])).length
-    : 0;
+  const due = ready ? dueItems(state).length : 0;
   const active = (h: string) => (h === "/" ? path === "/" : path.startsWith(h));
   const links = LINKS.map((l) => (
     <Link key={l.href} href={l.href} className={active(l.href) ? "active" : ""}>

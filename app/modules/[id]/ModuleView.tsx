@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { moduleById } from "@/data/modules";
 import { GLOSSARY } from "@/data/glossary";
+import { lessonFor, PASS_SCORE } from "@/data/lessons";
+import { KIND_LABEL, isExercise } from "@/data/lessons/types";
 import { useStore, uid, type ModuleProgress } from "@/lib/store";
 import { getModule, missingPrereqs, moduleScore, moduleStatus, trackAdvice, trackFor } from "@/lib/learning";
 import Mermaid from "@/components/Mermaid";
@@ -13,8 +15,6 @@ export default function ModuleView({ id }: { id: string }) {
   const { state, update } = useStore();
   const [explain, setExplain] = useState("");
   const [revealed, setRevealed] = useState(false);
-  const [quiz, setQuiz] = useState<{ i: number; show: boolean; right: number } | null>(null);
-  const [copied, setCopied] = useState(false);
   if (!m) return <p>Module not found.</p>;
 
   const p = getModule(state, m.id);
@@ -24,6 +24,13 @@ export default function ModuleView({ id }: { id: string }) {
   const missing = missingPrereqs(state, m.id);
   const terms = GLOSSARY.filter((t) => t.module === m.id);
   const explains = state.journal.filter((j) => j.type === "explain" && j.module === m.id);
+  const steps = lessonFor(m.id);
+  const exercises = steps.filter(isExercise);
+  const concepts = steps.length - exercises.length;
+  const kinds = Object.entries(
+    exercises.reduce<Record<string, number>>((acc, e) => ({ ...acc, [e.kind]: (acc[e.kind] ?? 0) + 1 }), {}),
+  );
+  const lesson = state.lessons?.[m.id];
 
   const setP = (patch: Partial<ModuleProgress>) =>
     update((s) => ({ ...s, modules: { ...s.modules, [m.id]: { ...getModule(s, m.id), ...patch } } }));
@@ -32,20 +39,12 @@ export default function ModuleView({ id }: { id: string }) {
     update((s) => ({
       ...s,
       journal: [...s.journal, { id: uid(), type: "explain", title: `Module ${m.num}: ${m.title}`, module: m.id, body: explain.trim(), createdAt: new Date().toISOString() }],
-      modules: { ...s.modules, [m.id]: { ...getModule(s, m.id), explained: true } },
+      modules: { ...s.modules, [m.id]: { ...getModule(s, m.id), started: true, explained: true } },
     }));
     setRevealed(true);
   };
 
-  const mentorPrompt = `Act as my senior engineer mentor. Start Module ${m.num}: ${m.title}.
-My assessment score for the related areas: ${score ?? "not assessed"} → track: ${track}.
-Start from this real problem: "${m.problem}"
-Teach only the concepts needed to solve it, at two levels (intuition, then engineering mechanics + trade-offs + production implications), with Mermaid diagrams where they help and Python/FastAPI code where relevant.
-Objectives: ${m.objectives.map((o, i) => `${i + 1}) ${o}`).join(" ")}
-Go one concept at a time. After each, ask me to explain it back or make a decision, and challenge my reasoning. Don't move on until I show understanding. Connect it to what I've already learned.`;
-
-  const checks = m.checks;
-  const canRevise = p.explained && p.challenge && checks.length > 0;
+  const canRevise = p.learned && p.explained && p.challenge;
 
   return (
     <>
@@ -61,7 +60,7 @@ Go one concept at a time. After each, ask me to explain it back or make a decisi
         <div className="card" style={{ borderColor: "var(--warn)" }}>
           <strong>Prerequisites not verified yet:</strong>{" "}
           {missing.map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/modules/${x.id}`}>Module {x.num}</Link></span>)}.
-          {" "}You can start anyway, but expect gaps. This module builds directly on them.
+          {" "}You can start anyway, but expect gaps.
         </div>
       )}
 
@@ -70,7 +69,26 @@ Go one concept at a time. After each, ask me to explain it back or make a decisi
         <p style={{ fontSize: "1.05rem", marginBottom: 0 }}>{m.problem}</p>
       </div>
 
-      {score !== null && <p className="muted small">{trackAdvice[track]}</p>}
+      {steps.length > 0 && (
+        <div className="card" style={{ borderColor: "var(--accent)", background: "linear-gradient(135deg, #17142c, #12151d)" }}>
+          <div className="row between">
+            <div>
+              <h2 style={{ margin: 0 }}>Interactive lesson</h2>
+              <p className="muted small" style={{ margin: "4px 0 8px" }}>
+                {concepts} concept cards with diagrams · {exercises.length} exercises. Missed exercises come back at the end and in your daily review.
+              </p>
+              <div className="row" style={{ gap: 6 }}>
+                {kinds.map(([k, n]) => <span key={k} className="pill acc">{n} × {KIND_LABEL[k as keyof typeof KIND_LABEL]}</span>)}
+              </div>
+            </div>
+            <div style={{ textAlign: "right" }}>
+              {lesson && <div className="small muted" style={{ marginBottom: 6 }}>best {lesson.best}% · last {lesson.last}%</div>}
+              <Link className="btn" href={`/learn/${m.id}`}>{lesson ? "Redo lesson" : "Start lesson →"}</Link>
+            </div>
+          </div>
+          {score !== null && <p className="muted small" style={{ margin: "10px 0 0" }}>{trackAdvice[track]}</p>}
+        </div>
+      )}
 
       <div className="grid g2">
         <div className="card">
@@ -94,52 +112,35 @@ Go one concept at a time. After each, ask me to explain it back or make a decisi
         </>
       )}
 
-      <h2>Learn it with your mentor</h2>
-      <div className="card">
-        <p className="small muted">Paste this into your Claude session to run the lesson interactively. It starts from the problem and checks your understanding as it goes.</p>
-        <pre className="mermaid-box small" style={{ whiteSpace: "pre-wrap" }}>{mentorPrompt}</pre>
-        <div className="row">
-          <button className="btn" onClick={async () => { await navigator.clipboard.writeText(mentorPrompt); setCopied(true); setTimeout(() => setCopied(false), 2000); if (!p.started) setP({ started: true }); }}>
-            {copied ? "Copied ✓" : "Copy lesson prompt"}
-          </button>
-          {!p.started && <button className="btn ghost" onClick={() => setP({ started: true })}>Mark module as started</button>}
-        </div>
-      </div>
-
-      {m.checks.length > 0 && (
+      {steps.length > 0 && (
         <>
           <h2>Mastery gate</h2>
-          <p className="muted">Reading is not understanding. Complete all four to verify this module. Starting it unlocks its review cards.</p>
+          <p className="muted">Reading isn&apos;t understanding. The module is <strong>verified</strong> when all four steps are done.</p>
 
           <div className="card">
-            <label className="check">
-              <input type="checkbox" checked={p.learned} onChange={(e) => setP({ learned: e.target.checked, started: true })} />
-              <span><strong>1. Studied</strong>: I worked through the objectives with my mentor and the diagram makes sense to me.</span>
-            </label>
+            <div className="row between">
+              <span><span className="order-num">{p.learned ? "✓" : 1}</span> <strong>Pass the interactive lesson</strong> with ≥ {PASS_SCORE}% on the first try</span>
+              {p.learned ? <span className="pill good">passed · best {lesson?.best}%</span> : <Link className="btn ghost" href={`/learn/${m.id}`}>Go to lesson</Link>}
+            </div>
           </div>
 
           <div className="card">
-            <label className="check">
-              <input type="checkbox" checked={p.explained} readOnly disabled />
-              <span><strong>2. Explained in my own words</strong>: write it without looking anything up, then compare with the reference answers.</span>
-            </label>
+            <div><span className="order-num">{p.explained ? "✓" : 2}</span> <strong>Explain it in your own words</strong> without looking anything up, then compare with the reference points.</div>
             {!revealed && (
               <>
-                <textarea value={explain} onChange={(e) => setExplain(e.target.value)} placeholder={`Explain the core ideas of "${m.title}" as if teaching a junior engineer. Include one trade-off and one example from the problem above.`} />
+                <textarea style={{ marginTop: 10 }} value={explain} onChange={(e) => setExplain(e.target.value)} placeholder={`Explain the core ideas of "${m.title}" as if teaching a junior engineer. Include one trade-off and one example from the problem above.`} />
                 <div className="row" style={{ marginTop: 8 }}>
                   <button className="btn" disabled={explain.trim().length < 150} onClick={saveExplain}>Save & compare</button>
-                  <span className="muted small">{explain.trim().length}/150 characters minimum</span>
+                  <span className="muted small">{explain.trim().length}/150 characters minimum{explains.length > 0 && ` · ${explains.length} earlier explanation(s) in your journal`}</span>
                 </div>
               </>
             )}
             {revealed && (
               <div className="explain">
-                <strong>Compare: which of these did your explanation capture?</strong>
-                <ul className="clean small">{checks.map((c) => <li key={c.q}><strong>{c.q}</strong> {c.a}</li>)}</ul>
-                <span className="small">What you missed is a knowledge gap. Ask your mentor about it before the revision.</span>
+                <strong>Which of these did your explanation capture?</strong>
+                <ul className="clean small">{m.checks.map((c) => <li key={c.q}><strong>{c.q}</strong> {c.a}</li>)}</ul>
               </div>
             )}
-            {explains.length > 0 && !revealed && <p className="muted small">{explains.length} earlier explanation(s) in your <Link href="/journal">journal</Link>.</p>}
           </div>
 
           <div className="card">
@@ -152,42 +153,14 @@ Go one concept at a time. After each, ask me to explain it back or make a decisi
           </div>
 
           <div className="card">
-            <label className="check">
-              <input type="checkbox" checked={p.revision} readOnly disabled />
-              <span><strong>4. Revision passed</strong>: recall every answer from memory. You need ≥ 80%.</span>
-            </label>
-            {!canRevise && !p.revision && <p className="muted small">Unlocks after steps 2 and 3. Best done a day or more later; recall after a gap is what builds memory.</p>}
-            {canRevise && !quiz && (
-              <button className="btn" onClick={() => setQuiz({ i: 0, show: false, right: 0 })}>{p.revision ? "Revise again" : "Start revision"}</button>
-            )}
-            {quiz && quiz.i < checks.length && (
-              <div className="card tight" style={{ background: "var(--panel2)" }}>
-                <div className="muted small">Question {quiz.i + 1} / {checks.length}: answer out loud or on paper first</div>
-                <p><strong>{checks[quiz.i].q}</strong></p>
-                {!quiz.show ? (
-                  <button className="btn ghost" onClick={() => setQuiz({ ...quiz, show: true })}>Reveal answer</button>
-                ) : (
-                  <>
-                    <div className="explain small">{checks[quiz.i].a}</div>
-                    <div className="row" style={{ marginTop: 8 }}>
-                      <button className="btn ok" onClick={() => setQuiz({ i: quiz.i + 1, show: false, right: quiz.right + 1 })}>I had it</button>
-                      <button className="btn bad" onClick={() => setQuiz({ i: quiz.i + 1, show: false, right: quiz.right })}>I missed it</button>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-            {quiz && quiz.i >= checks.length && (() => {
-              const pass = quiz.right / checks.length >= 0.8;
-              return (
-                <div className={`explain`} style={pass ? {} : { background: "#2a1414", borderColor: "#6a2a2a" }}>
-                  <strong>{quiz.right}/{checks.length}</strong>: {pass ? "passed. This module is verified once all four steps are done." : "not yet. Review the missed concepts (your review cards help) and try again tomorrow."}
-                  <div className="row" style={{ marginTop: 8 }}>
-                    <button className="btn" onClick={() => { if (pass) setP({ revision: true }); setQuiz(null); }}>Done</button>
-                  </div>
-                </div>
-              );
-            })()}
+            <div className="row between">
+              <span><span className="order-num">{p.revision ? "✓" : 4}</span> <strong>Pass the revision</strong>: all exercises shuffled, no concept cards, ≥ {PASS_SCORE}%</span>
+              {canRevise ? (
+                <Link className="btn ghost" href={`/revise/${m.id}`}>{p.revision ? "Revise again" : "Start revision"}</Link>
+              ) : (
+                !p.revision && <span className="muted small">Unlocks after steps 1–3 (best done a day later)</span>
+              )}
+            </div>
           </div>
         </>
       )}

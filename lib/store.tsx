@@ -36,6 +36,8 @@ export type AppState = {
   reviewDays: string[]; // YYYY-MM-DD dates with at least one review
   journal: JournalEntry[];
   projects: Record<string, boolean[]>;
+  lessons: Record<string, { best: number; last: number; completedAt?: string }>;
+  settings: { bidirectional: boolean };
 };
 
 export const emptyState = (): AppState => ({
@@ -47,6 +49,8 @@ export const emptyState = (): AppState => ({
   reviewDays: [],
   journal: [],
   projects: {},
+  lessons: {},
+  settings: { bidirectional: false },
 });
 
 export const emptyModule = (): ModuleProgress => ({
