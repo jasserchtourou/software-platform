@@ -26,12 +26,47 @@ export const PARTS = [
 
 export const MODULES: Module[] = [
   {
+    id: "m0",
+    num: 0,
+    part: PARTS[0],
+    title: "Backend in Python, from zero (start here)",
+    areas: ["python", "api", "database"],
+    prereqs: [],
+    baseWeeks: 1,
+    problem:
+      "You can call an LLM from a Python script or notebook. Now law firms want to upload contracts and ask questions from a web app: many users at once, data stored safely, each firm seeing only its own documents. That needs a backend. In this module you build its skeleton in FastAPI and learn exactly which classes exist and which file each one lives in.",
+    objectives: [
+      "Explain client, server, API, endpoint, request, response and status codes with the restaurant picture.",
+      "Write Pydantic schemas (API JSON) and SQLAlchemy models (database tables), and know the difference.",
+      "Know where each class lives: routes, services, repositories, models, schemas.",
+      "Follow one request through the files, from HTTP to the database and back.",
+      "Use FastAPI's Depends() to get a database session and a service.",
+    ],
+    topics: [
+      "Client / server / API / endpoint",
+      "HTTP methods, paths, JSON, status codes",
+      "Pydantic schemas (input vs output)",
+      "SQLAlchemy models, sessions, primary keys",
+      "Project structure: routes → services → repositories → models",
+      "FastAPI Depends() and HTTPException",
+      "Testing with TestClient",
+    ],
+    challenge:
+      "Rebuild the DocQA skeleton from the lesson yourself (FastAPI + SQLite): POST /documents and GET /documents/{id}, with the five files (schemas, models, repository, service, route). Add GET /documents (list the tenant's documents). Write a pytest test for each endpoint, including one proving another tenant gets a 404.",
+    checks: [
+      { q: "schemas.py vs models.py?", a: "schemas.py holds Pydantic classes describing the API's JSON (input/output). models.py holds SQLAlchemy classes describing database tables. Different jobs, different files." },
+      { q: "What does each layer do: route, service, repository?", a: "Route: HTTP in/out (URL, status codes). Service: business rules, no HTTP and no SQL. Repository: database queries." },
+      { q: "What does Depends() do in FastAPI?", a: "It runs a function before your route and passes its result in (e.g. a DB session or a service). It's dependency injection, and you can override it in tests." },
+      { q: "Status codes 201, 404, 422, 500?", a: "201 created; 404 not found; 422 the request data is invalid (Pydantic validation); 500 the server code crashed." },
+    ],
+  },
+  {
     id: "m1",
     num: 1,
     part: PARTS[0],
     title: "Software Architecture Foundations",
     areas: ["architecture"],
-    prereqs: [],
+    prereqs: ["m0"],
     baseWeeks: 2,
     problem:
       "A legal-tech startup says: \"Lawyers upload contracts, and we want them to ask questions and get answers with sources. We have 3 engineers and need a pilot with 2 law firms in 8 weeks.\" Before writing code you must turn this into requirements, constraints, an architecture style and a first set of decisions you can defend.",

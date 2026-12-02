@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { DiagramFill, Exercise as Ex, Match, Multi, Order, Single } from "@/data/lessons/types";
+import type { CodeFill, DiagramFill, Exercise as Ex, Match, Multi, Order, Single } from "@/data/lessons/types";
 import { KIND_LABEL } from "@/data/lessons/types";
 import Mermaid from "./Mermaid";
+import CodeBlock, { highlight } from "./CodeBlock";
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -29,6 +30,7 @@ export default function Exercise({ ex, onResult }: Props) {
       {ex.kind === "order" && <OrderEx ex={ex} onResult={onResult} />}
       {ex.kind === "match" && <MatchEx ex={ex} onResult={onResult} />}
       {ex.kind === "diagram" && <DiagramEx ex={ex} onResult={onResult} />}
+      {ex.kind === "codefill" && <CodeFillEx ex={ex} onResult={onResult} />}
     </div>
   );
 }
@@ -60,6 +62,7 @@ function SingleEx({ ex, onResult }: { ex: Single; onResult: (c: boolean) => void
   return (
     <>
       {ex.diagram && <div style={{ marginBottom: 10 }}><Mermaid code={ex.diagram} /></div>}
+      {ex.code && <CodeBlock source={ex.code} />}
       {order.map((i, k) => {
         const cls = !done ? (sel === i ? "selected" : "") : i === ex.answer ? "correct" : i === sel ? "wrong" : "";
         return (
@@ -88,6 +91,7 @@ function MultiEx({ ex, onResult }: { ex: Multi; onResult: (c: boolean) => void }
   const isRight = () => sel.size === ex.answers.length && ex.answers.every((a) => sel.has(a));
   return (
     <>
+      {ex.code && <CodeBlock source={ex.code} />}
       <p className="muted small" style={{ marginTop: -4 }}>Select all that apply.</p>
       {order.map((i) => {
         const should = ex.answers.includes(i);
@@ -277,6 +281,87 @@ function DiagramEx({ ex, onResult }: { ex: DiagramFill; onResult: (c: boolean) =
       {!done && (
         <button className="btn" disabled={keys.some((k) => !placed[k])} onClick={() => check(keys.every((k) => placed[k] === ex.slots[k]))}>
           Check diagram
+        </button>
+      )}
+      {done && <Feedback correct={!!result} explain={ex.explain} />}
+    </>
+  );
+}
+
+// ---------- Code completion ----------
+function CodeFillEx({ ex, onResult }: { ex: CodeFill; onResult: (c: boolean) => void }) {
+  const keys = Object.keys(ex.slots);
+  const bank = useMemo(() => shuffle([...Object.values(ex.slots), ...ex.distractors]), [ex]);
+  const [placed, setPlaced] = useState<Record<string, string>>({});
+  const [picked, setPicked] = useState<string | null>(null);
+  const { result, check, done } = useCheck(onResult);
+  const used = new Set(Object.values(placed));
+
+  const place = (slot: string, label: string) => {
+    if (done || !label) return;
+    const n = { ...placed };
+    for (const k of Object.keys(n)) if (n[k] === label) delete n[k];
+    n[slot] = label;
+    setPlaced(n);
+    setPicked(null);
+  };
+  const clickSlot = (slot: string) => {
+    if (done) return;
+    if (picked) place(slot, picked);
+    else if (placed[slot]) {
+      const n = { ...placed };
+      delete n[slot];
+      setPlaced(n);
+    }
+  };
+
+  // split the template into code text and {{Sx}} slots
+  const parts = ex.template.split(/(\{\{S\d+\}\})/g);
+  return (
+    <>
+      <div className="codeblock">
+        {ex.file && <div className="code-file">📄 {ex.file}</div>}
+        <pre><code>
+          {parts.map((part, i) => {
+            const m = part.match(/^\{\{(S\d+)\}\}$/);
+            if (!m) return <span key={i}>{highlight(part)}</span>;
+            const k = m[1];
+            const n = keys.indexOf(k) + 1;
+            const ok = done ? placed[k] === ex.slots[k] : null;
+            return (
+              <span
+                key={i}
+                className={`code-slot ${placed[k] ? "filled" : ""} ${ok === true ? "correct" : ok === false ? "wrong" : ""}`}
+                onClick={() => clickSlot(k)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => place(k, e.dataTransfer.getData("text/plain"))}
+                title={done && !ok ? `Correct: ${ex.slots[k]}` : undefined}
+              >
+                {placed[k] ?? `❓${n}`}
+                {done && ok === false && <span style={{ color: "var(--good)" }}> → {ex.slots[k]}</span>}
+              </span>
+            );
+          })}
+        </code></pre>
+      </div>
+      <p className="muted small">Click a snippet and then a ❓ slot in the code, or drag it there. Click a filled slot to empty it. Some snippets are distractors.</p>
+      <div className="bank">
+        {bank.map((b) => (
+          <button
+            key={b}
+            className={`chip code ${picked === b ? "picked" : ""} ${used.has(b) ? "used" : ""}`}
+            disabled={done}
+            draggable={!done}
+            onDragStart={(e) => e.dataTransfer.setData("text/plain", b)}
+            onClick={() => setPicked(picked === b ? null : b)}
+          >
+            {b}
+          </button>
+        ))}
+      </div>
+      {!done && (
+        <button className="btn" disabled={keys.some((k) => !placed[k])} onClick={() => check(keys.every((k) => placed[k] === ex.slots[k]))}>
+          Check code
         </button>
       )}
       {done && <Feedback correct={!!result} explain={ex.explain} />}

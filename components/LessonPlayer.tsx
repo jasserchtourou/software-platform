@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { moduleById } from "@/data/modules";
 import { lessonFor, PASS_SCORE } from "@/data/lessons";
 import { isExercise, type Step } from "@/data/lessons/types";
@@ -10,6 +10,7 @@ import { getModule } from "@/lib/learning";
 import { newCard, schedule } from "@/lib/srs";
 import Exercise from "./Exercise";
 import Mermaid from "./Mermaid";
+import CodeBlock from "./CodeBlock";
 
 type Item = { step: Step; retry: boolean };
 
@@ -144,9 +145,16 @@ export default function LessonPlayer({ id, mode }: { id: string; mode: "lesson" 
       {step.kind === "concept" ? (
         <div className="card concept" style={{ marginTop: 14 }}>
           <h2>{step.title}</h2>
-          <div className="level"><div className="tag">Simple</div>{step.simple}</div>
-          <div className="level eng"><div className="tag">Engineering</div><div style={{ whiteSpace: "pre-wrap" }}>{step.engineering}</div></div>
+          <div className="level"><div className="tag">In simple words</div><div style={{ whiteSpace: "pre-wrap" }}>{step.simple}</div></div>
+          {step.terms && step.terms.length > 0 && (
+            <div className="terms">
+              <div style={{ gridColumn: "1 / -1" }} className="small muted">📖 Words you need</div>
+              {step.terms.map(([t, d]) => <Fragment key={t}><span className="t">{t}</span><span>{d}</span></Fragment>)}
+            </div>
+          )}
           {step.diagram && <div style={{ marginTop: 12 }}><Mermaid code={step.diagram} /></div>}
+          {step.code?.map((c) => <CodeBlock key={c.file + c.source.slice(0, 20)} file={c.file} source={c.source} note={c.note} />)}
+          <div className="level eng"><div className="tag">Going deeper (engineering view)</div><div style={{ whiteSpace: "pre-wrap" }}>{step.engineering}</div></div>
           {step.takeaway && <div className="takeaway"><strong>Remember:</strong> {step.takeaway}</div>}
         </div>
       ) : (

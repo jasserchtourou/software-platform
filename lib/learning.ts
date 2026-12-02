@@ -64,7 +64,7 @@ export const PHASES = [
     id: "ph1",
     title: "Phase 1 — Foundations & your AI-assisted workflow",
     goal: "Think in requirements and boundaries; build a correct, secure API on a well-designed database; set up your AI coding workflow from day one.",
-    modules: ["m1", "m9", "m2", "m10", "m3"],
+    modules: ["m0", "m1", "m9", "m2", "m10", "m3"],
     projects: ["p1"],
   },
   {
