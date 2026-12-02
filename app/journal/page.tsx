@@ -48,7 +48,7 @@ This revisit is a good Module 2/3 exercise.`;
 
 export default function JournalPage() {
   const { state, update } = useStore();
-  const [type, setType] = useState<"explain" | "adr">("adr");
+  const type = "adr" as const;
   const [title, setTitle] = useState("");
   const [mod, setMod] = useState("");
   const [body, setBody] = useState(ADR_TEMPLATE);
@@ -58,10 +58,9 @@ export default function JournalPage() {
     update((s) => ({
       ...s,
       journal: [...s.journal, { id: uid(), type, title: title.trim(), module: mod || undefined, body: body.trim(), createdAt: new Date().toISOString() }],
-      modules: type === "explain" && mod ? { ...s.modules, [mod]: { ...(s.modules[mod] ?? { started: true, learned: false, explained: false, challenge: false, revision: false, notes: "" }), explained: true, started: true } } : s.modules,
     }));
     setTitle("");
-    setBody(type === "adr" ? ADR_TEMPLATE : "");
+    setBody(ADR_TEMPLATE);
   };
 
   const exportMd = () => {
@@ -76,27 +75,25 @@ export default function JournalPage() {
 
   return (
     <>
-      <h1>Journal & ADRs</h1>
+      <h1>Architecture decisions (ADRs)</h1>
       <p className="sub">
-        Two habits that make knowledge stick: explaining concepts in your own words, and writing down <em>why</em> you made each
-        architectural decision. Commit ADRs to each project under <code>docs/adr/</code> as well.
+        Optional: record <em>why</em> you made each architectural decision in your projects, using the template. Commit ADRs to each
+        project under <code>docs/adr/</code> as well.
       </p>
 
       <div className="card">
         <div className="tabs" style={{ marginTop: 0 }}>
-          <button className={type === "adr" ? "on" : ""} onClick={() => { setType("adr"); setBody(ADR_TEMPLATE); }}>New ADR</button>
-          <button className={type === "explain" ? "on" : ""} onClick={() => { setType("explain"); setBody(""); }}>Explain a concept</button>
           <button onClick={() => setShowEx(!showEx)}>{showEx ? "Hide" : "Show"} example ADR</button>
         </div>
         {showEx && <pre className="mermaid-box small" style={{ whiteSpace: "pre-wrap" }}>{EXAMPLE_ADR}</pre>}
         <div className="grid g2" style={{ marginBottom: 8 }}>
-          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={type === "adr" ? "ADR-00X: Use PostgreSQL + pgvector instead of a dedicated vector DB" : "Concept, e.g. Transactional outbox"} />
+          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="ADR-00X: Use PostgreSQL + pgvector instead of a dedicated vector DB" />
           <select value={mod} onChange={(e) => setMod(e.target.value)}>
             <option value="">Link to module (optional)</option>
             {MODULES.map((m) => <option key={m.id} value={m.id}>Module {m.num}: {m.title}</option>)}
           </select>
         </div>
-        <textarea style={{ minHeight: 260 }} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Explain it simply first, then the mechanism, then a trade-off and a real example." />
+        <textarea style={{ minHeight: 260 }} value={body} onChange={(e) => setBody(e.target.value)}  />
         <div className="row" style={{ marginTop: 8 }}>
           <button className="btn" disabled={!title.trim() || body.trim().length < 50} onClick={save}>Save</button>
           {state.journal.length > 0 && <button className="btn ghost" onClick={exportMd}>Export all as Markdown</button>}

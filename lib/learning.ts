@@ -31,10 +31,9 @@ export function scoreArea(state: AppState, areaId: string): AreaScore {
         answered++;
         if (a.answers[q.id] === q.answer) points += 1;
       }
-    } else if (a.locked[q.id]) {
+    } else if (a.answers[q.id] === "correct" || a.answers[q.id] === "wrong") {
       answered++;
-      const r = a.rubric[q.id] ?? [];
-      points += r.filter(Boolean).length * 0.5;
+      if (a.answers[q.id] === "correct") points += 2;
     }
   }
   const complete = answered === area.questions.length;
@@ -143,7 +142,7 @@ export const getModule = (s: AppState, id: string): ModuleProgress => s.modules[
 
 export function moduleStatus(p: ModuleProgress): "not-started" | "learning" | "verified" {
   if (!p.started) return "not-started";
-  if (p.learned && p.explained && p.challenge && p.revision) return "verified";
+  if (p.learned && p.challenge && p.revision) return "verified";
   return "learning";
 }
 
@@ -222,37 +221,26 @@ export function mentorExport(state: AppState): string {
   for (const s of allScores(state)) {
     lines.push(`| ${s.title} | ${s.score ?? "—"} | ${s.confidence ?? "—"} | ${s.calibration ?? "—"} |`);
   }
-  lines.push("", "## My open-exercise answers (please review critically)", "");
-  for (const a of AREAS) {
-    const q = a.questions[2];
-    const ans = state.assessment.answers[q.id];
-    if (typeof ans === "string" && ans.trim()) {
-      const r = state.assessment.rubric[q.id] ?? [];
-      lines.push(`### ${a.title}`, "", `**Exercise:** ${q.prompt}`, "", "**My answer:**", "", ans.trim(), "");
-      lines.push(`**Self-graded rubric:** ${r.filter(Boolean).length}/${q.rubric.length}`, "");
-    }
-  }
   const wrong = AREAS.flatMap((a) =>
-    a.questions.filter((q) => q.kind === "mcq" && state.assessment.answers[q.id] !== undefined && state.assessment.answers[q.id] !== q.answer),
+    a.questions.filter((q) =>
+      q.kind === "mcq"
+        ? state.assessment.answers[q.id] !== undefined && state.assessment.answers[q.id] !== q.answer
+        : state.assessment.answers[q.id] === "wrong",
+    ),
   );
   if (wrong.length) {
-    lines.push("## Scenario questions I got wrong", "");
-    for (const q of wrong) if (q.kind === "mcq") lines.push(`- ${q.scenario}`);
+    lines.push("## Assessment questions I got wrong", "");
+    for (const q of wrong) lines.push(`- ${q.kind === "mcq" ? q.scenario : q.q}`);
     lines.push("");
   }
   lines.push("## Module progress", "");
   for (const m of MODULES) {
     const p = getModule(state, m.id);
     const st = moduleStatus(p);
-    if (st !== "not-started") lines.push(`- Module ${m.num} ${m.title}: ${st} (learned ${p.learned ? "✓" : "✗"}, explained ${p.explained ? "✓" : "✗"}, challenge ${p.challenge ? "✓" : "✗"}, revision ${p.revision ? "✓" : "✗"})`);
-  }
-  const explains = state.journal.filter((j) => j.type === "explain").slice(-5);
-  if (explains.length) {
-    lines.push("", "## Recent 'explain in my own words' entries", "");
-    for (const e of explains) lines.push(`### ${e.title}`, "", e.body, "");
+    if (st !== "not-started") lines.push(`- Module ${m.num} ${m.title}: ${st} (lesson ${p.learned ? "✓" : "✗"}, challenge ${p.challenge ? "✓" : "✗"}, revision ${p.revision ? "✓" : "✗"})`);
   }
   const projDone = PROJECTS.map((p) => `${p.title}: ${(state.projects[p.id] ?? []).filter(Boolean).length}/${p.milestones.length}`);
   lines.push("", "## Projects", "", ...projDone.map((x) => `- ${x}`));
-  lines.push("", "---", "Mentor: assess my answers, point out misconceptions, and tell me what to work on next.");
+  lines.push("", "---", "Mentor: based on my scores and mistakes, point out misconceptions and tell me what to work on next.");
   return lines.join("\n");
 }

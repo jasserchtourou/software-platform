@@ -6,6 +6,7 @@ import { AREAS } from "@/data/areas";
 import { useStore } from "@/lib/store";
 import { allScores, assessmentComplete, levelLabel, scoreArea } from "@/lib/learning";
 import MentorExport from "@/components/MentorExport";
+import Exercise from "@/components/Exercise";
 
 const CONF = ["Never really used it", "Know the basics", "Used it in projects", "Comfortable designing with it", "Could teach & defend decisions"];
 
@@ -15,6 +16,7 @@ export default function AssessmentPage() {
     const i = AREAS.findIndex((a) => scoreArea(state, a.id).score === null);
     return i === -1 ? 0 : i;
   });
+  const [live, setLive] = useState<Set<string>>(new Set());
   const area = AREAS[areaIdx];
   const a = state.assessment;
   const conf = a.confidence[area.id];
@@ -33,8 +35,9 @@ export default function AssessmentPage() {
     <>
       <h1>Diagnostic assessment</h1>
       <p className="sub">
-        12 areas × (2 real-world scenarios + 1 design exercise). Rate your confidence first, answer honestly, then grade your open
-        answer against the rubric <em>after</em> it is locked. This measures what you can do, not what you recognise.
+        12 areas × (2 real-world scenarios + 1 practical exercise: complete a diagram, put steps in order, match pairs or pick all
+        correct answers). Everything is graded automatically. Rate your confidence first, and answer without looking anything up:
+        the goal is an honest baseline.
       </p>
 
       <div className="card tight">
@@ -91,37 +94,22 @@ export default function AssessmentPage() {
               </div>
             );
           }
-          const text = (a.answers[q.id] as string) ?? "";
-          const locked = !!a.locked[q.id];
-          const rub = a.rubric[q.id] ?? q.rubric.map(() => false);
+          const res = a.answers[q.id] as string | undefined;
+          if ((res === "correct" || res === "wrong") && !live.has(q.id)) {
+            return (
+              <div className="card" key={q.id}>
+                <div className="muted small">Practical exercise · worth 2 points</div>
+                <p><strong>{q.q}</strong></p>
+                <div className="explain small" style={res === "correct" ? {} : { background: "#2a1414", borderColor: "#6a2a2a" }}>
+                  <strong>{res === "correct" ? "✓ Correct. " : "✗ Not quite. "}</strong>{q.explain}
+                </div>
+              </div>
+            );
+          }
           return (
-            <div className="card" key={q.id}>
-              <div className="muted small">Design exercise</div>
-              <p><strong>{q.prompt}</strong></p>
-              <textarea
-                value={text}
-                disabled={locked}
-                placeholder="Write your answer as you would explain it to a colleague. Bullet points are fine. Don't look anything up — the goal is an honest baseline."
-                onChange={(e) => set((as) => { as.answers[q.id] = e.target.value; return as; })}
-              />
-              {!locked ? (
-                <div className="row" style={{ marginTop: 8 }}>
-                  <button className="btn" disabled={text.trim().length < 40} onClick={() => set((as) => { as.locked[q.id] = true; as.rubric[q.id] = q.rubric.map(() => false); return as; })}>
-                    Lock answer & reveal rubric
-                  </button>
-                  <span className="muted small">{text.trim().length < 40 ? "Write at least a few sentences first." : "Your answer can't be edited after this."}</span>
-                </div>
-              ) : (
-                <div style={{ marginTop: 12 }}>
-                  <div className="muted small">Tick only what your answer <em>explicitly</em> covered:</div>
-                  {q.rubric.map((r, ri) => (
-                    <label className="check" key={ri}>
-                      <input type="checkbox" checked={!!rub[ri]} onChange={(e) => set((as) => { const arr = [...(as.rubric[q.id] ?? q.rubric.map(() => false))]; arr[ri] = e.target.checked; as.rubric[q.id] = arr; return as; })} />
-                      <span>{r}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
+            <div key={q.id}>
+              <div className="muted small" style={{ margin: "0 0 6px" }}>Practical exercise · worth 2 points · one attempt</div>
+              <Exercise ex={q} onResult={(c) => { setLive((l) => new Set(l).add(q.id)); set((as) => { as.answers[q.id] = c ? "correct" : "wrong"; return as; }); }} />
             </div>
           );
         })

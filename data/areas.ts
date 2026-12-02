@@ -1,5 +1,7 @@
-// Diagnostic assessment: 12 areas, each with 2 scenario MCQs and 1 open design
-// exercise graded against a rubric *after* the answer is written and locked.
+import type { Exercise } from "./lessons/types";
+
+// Diagnostic assessment: 12 areas, each with 2 scenario questions (QCU)
+// and 1 auto-graded practical exercise (diagram, ordering, matching or QCM).
 
 export type MCQ = {
   kind: "mcq";
@@ -10,18 +12,12 @@ export type MCQ = {
   explanation: string;
 };
 
-export type OpenExercise = {
-  kind: "open";
-  id: string;
-  prompt: string;
-  rubric: string[]; // each item = 0.5 points, 4 items = 2 points
-};
 
 export type Area = {
   id: string;
   title: string;
   short: string;
-  questions: [MCQ, MCQ, OpenExercise];
+  questions: [MCQ, MCQ, Exercise]; // third item is auto-graded and worth 2 points
 };
 
 export const AREAS: Area[] = [
@@ -61,16 +57,18 @@ export const AREAS: Area[] = [
           "Async helps I/O-bound waits, not CPU work. Pure-Python CPU work holds the GIL, so you scale it with a ProcessPoolExecutor or by spreading work across worker processes/containers (e.g. a queue + workers).",
       },
       {
-        kind: "open",
-        id: "python-3",
-        prompt:
-          "10,000 uploaded files must each be sent to an external OCR API (2s, rate-limited to 20 concurrent calls) and then post-processed (CPU-heavy). Users upload via your API. Describe how you would structure this processing: where it runs, how concurrency is controlled, and how failures are handled.",
-        rubric: [
-          "Processing is moved out of the request handler (background job / queue + workers), API returns quickly.",
-          "Distinguishes I/O-bound (async/threads with a bounded semaphore = 20) from CPU-bound (process pool / separate worker processes).",
-          "Per-item failure handling: retries with backoff for transient errors, and a failed/dead-letter state instead of failing the whole batch.",
-          "Tracks job/item status so progress is observable and work is resumable (idempotent re-processing).",
+        kind: "order",
+        id: "python-x",
+        q: "10,000 uploaded files must each be OCR'd (external API, max 20 concurrent calls) and then post-processed (CPU-heavy). Order the processing steps.",
+        items: [
+          "API stores each file and returns 202 Accepted with a batch id",
+          "One job per file is enqueued",
+          "Workers pull jobs from the queue",
+          "OCR calls run async with a semaphore limiting concurrency to 20",
+          "CPU-heavy post-processing runs in a process pool",
+          "Item marked done, or retried with backoff and dead-lettered after N failures",
         ],
+        explain: "The request handler only accepts work. I/O-bound OCR uses bounded async concurrency; CPU-bound work needs processes because of the GIL. Failures are handled per item, so one bad file doesn't fail the batch.",
       },
     ],
   },
@@ -110,16 +108,19 @@ export const AREAS: Area[] = [
           "OFFSET makes the database walk and discard all skipped rows. A cursor seeks directly via an index on the sort key, so every page costs about the same.",
       },
       {
-        kind: "open",
-        id: "api-3",
-        prompt:
-          "Design the API for uploading a document (up to 200 MB) that takes 1–3 minutes to process (parse, embed, index). List endpoints, status codes, and how the client learns the result.",
-        rubric: [
-          "Async job pattern: create returns `202 Accepted` with a job/document id; processing happens in workers.",
-          "Client learns status via polling a status endpoint, SSE/WebSocket, or webhook — with explicit states (queued, processing, done, failed).",
-          "Large files go to object storage (e.g. presigned upload URL) rather than streaming 200 MB through the API process; size/type validated.",
-          "AuthN/AuthZ: the document is owned by a user/tenant and every read checks ownership; errors use consistent error schema.",
-        ],
+        kind: "diagram",
+        id: "api-x",
+        q: "Complete the architecture for uploading a 200 MB document that takes 1–3 minutes to process.",
+        template: `flowchart LR
+  c([Client]) -->|1 POST /documents| S1["{{S1}}"]
+  c -->|2 PUT file via presigned URL| S2[("{{S2}}")]
+  S1 -->|3 enqueue job| S3[("{{S3}}")]
+  S4["{{S4}}"] -->|4 dequeue| S3
+  S4 -->|5 read file| S2
+  c -->|6 GET /documents/id status| S1`,
+        slots: { S1: "API (FastAPI)", S2: "Object storage", S3: "Job queue", S4: "Worker" },
+        distractors: ["LLM provider", "CDN"],
+        explain: "The big file never passes through the API process: the client uploads it directly to object storage. The API only creates the record, enqueues the work and serves the status, while workers do the slow part.",
       },
     ],
   },
@@ -159,16 +160,18 @@ export const AREAS: Area[] = [
           "Microservices buy independent deployment/scaling at the cost of network failures, distributed data, and ops overhead. With unclear boundaries and a small team, you'd draw the boundaries wrong and pay the cost anyway.",
       },
       {
-        kind: "open",
-        id: "arch-3",
-        prompt:
-          "Explain coupling and cohesion in your own words. Then give a concrete example (from your own code or a realistic one) of poor coupling or cohesion, and how you'd fix it.",
-        rubric: [
-          "Coupling = how much one module depends on the internals of another (change in A forces change in B).",
-          "Cohesion = how strongly the responsibilities inside one module belong together.",
-          "Gives a concrete, specific example (named modules/functions), not a generic statement.",
-          "Fix introduces a boundary/interface or moves a responsibility — and acknowledges the trade-off (don't add abstractions prematurely).",
+        kind: "multi",
+        id: "arch-x",
+        q: "Which of these are symptoms of HIGH coupling between modules?",
+        options: [
+          "Changing one table's schema forces edits in 6 modules",
+          "The billing module queries the documents module's tables directly",
+          "A module has one clear responsibility",
+          "Two services always have to be deployed together",
+          "Modules talk only through a small published interface",
         ],
+        answers: [0, 1, 3],
+        explain: "High coupling means a change in one place ripples into others: shared tables, knowledge of internals, lock-step deployments. A single responsibility (cohesion) and narrow interfaces are the cure, not the symptom.",
       },
     ],
   },
@@ -208,16 +211,16 @@ export const AREAS: Area[] = [
           "Read-modify-write in the app is a classic lost-update race. A process-local lock doesn't help with multiple workers. Let the database enforce it with an atomic conditional update or a row lock.",
       },
       {
-        kind: "open",
-        id: "db-3",
-        prompt:
-          "Design the core PostgreSQL schema for a multi-tenant document Q&A product: tenants, users, documents, chunks (with embeddings), conversations, messages. List tables, key columns, keys and the most important indexes.",
-        rubric: [
-          "`tenant_id` on every tenant-owned table, included in indexes/queries (or Row-Level Security) to enforce isolation.",
-          "Proper PK/FK relations (document → chunks, conversation → messages) with deliberate ON DELETE behavior.",
-          "Chunks hold content + embedding (e.g. pgvector) + metadata (document_id, page, section, embedding model/version) for filtering and citations.",
-          "Indexes match access paths (e.g. messages by (conversation_id, created_at), vector index HNSW/IVFFlat, documents by (tenant_id, status)).",
+        kind: "match",
+        id: "db-x",
+        q: "Multi-tenant document Q&A schema: match each table with its most important key or index.",
+        pairs: [
+          ["tenants", "Primary key referenced by every tenant-owned table"],
+          ["documents", "Index on (tenant_id, status)"],
+          ["chunks", "Embedding vector with an HNSW index"],
+          ["messages", "Index on (conversation_id, created_at)"],
         ],
+        explain: "Indexes follow access paths: list a tenant's documents by status, find similar chunks, load a conversation's latest messages. tenant_id everywhere is what makes isolation enforceable.",
       },
     ],
   },
@@ -257,16 +260,18 @@ export const AREAS: Area[] = [
           "Slow dependencies are more dangerous than dead ones. Timeouts bound waiting, circuit breakers stop sending traffic to a failing dependency, bulkheads isolate resource pools. Immediate retries amplify load.",
       },
       {
-        kind: "open",
-        id: "dist-3",
-        prompt:
-          "A consumer reads `UserSignedUp` events from a queue with at-least-once delivery and sends a welcome email. Explain what can go wrong and how you'd make it correct.",
-        rubric: [
-          "At-least-once means duplicates happen (redelivery after crash/timeout before ack) → user could get multiple emails.",
-          "Consumer is idempotent: dedupe on event id / natural key stored with a unique constraint (processed_events) before or atomically with the side effect.",
-          "Acknowledge only after successful processing; transient failures retried with backoff.",
-          "Poison messages go to a dead-letter queue after N attempts, with alerting.",
+        kind: "order",
+        id: "dist-x",
+        q: "A consumer receives 'UserSignedUp' events with at-least-once delivery. Order its processing steps so duplicates are harmless.",
+        items: [
+          "Receive the message from the queue",
+          "Check whether the event id is already in processed_events",
+          "Apply the effect and insert the event id (unique constraint) together",
+          "Acknowledge the message",
+          "On a transient error: don't ack, retry with backoff",
+          "After N failed attempts: move it to the dead-letter queue and alert",
         ],
+        explain: "Dedupe before acting, record the id atomically with the effect, and acknowledge only after success. Poison messages are isolated instead of blocking the queue.",
       },
     ],
   },
@@ -306,16 +311,19 @@ export const AREAS: Area[] = [
           "Explicit invalidation on write keeps the hit rate high while making updates visible. TTL remains as a backstop for missed invalidations. Know the race: delete-after-commit, not before.",
       },
       {
-        kind: "open",
-        id: "scale-3",
-        prompt:
-          "Back-of-the-envelope: 50,000 daily active users each ask a RAG assistant 10 questions/day. Avg 3,000 input tokens and 500 output tokens per request. Estimate average and peak requests/second, daily token volume, and what dominates cost. What would you do about it?",
-        rubric: [
-          "500k requests/day ≈ 5.8 req/s average; peak estimated with a factor (e.g. 3–5× → ~20–30 req/s).",
-          "Tokens/day ≈ 1.5B input + 250M output (≈1.75B/day, ~50B+/month).",
-          "Identifies LLM token spend as the dominant cost (not app servers/DB), output tokens priced higher than input.",
-          "Concrete levers: trim/rerank context to fewer tokens, prompt caching, semantic/response caching, routing easy queries to a smaller model, budgets/limits per tenant.",
+        kind: "multi",
+        id: "scale-x",
+        q: "50,000 users × 10 questions/day, 3,000 input + 500 output tokens each. LLM tokens dominate the bill. Which levers actually reduce that cost?",
+        options: [
+          "Rerank so ~1,000 highly relevant tokens are sent instead of 3,000",
+          "Prompt caching of the stable system prompt",
+          "Route easy questions to a smaller model",
+          "Add more API replicas",
+          "Upgrade the PostgreSQL instance",
+          "Cache answers to frequently repeated questions",
         ],
+        answers: [0, 1, 2, 5],
+        explain: "About 1.75B tokens/day go to the model, so the levers are fewer tokens, cheaper tokens (caching, smaller models) and avoided calls. Servers and the database are a rounding error here.",
       },
     ],
   },
@@ -355,16 +363,18 @@ export const AREAS: Area[] = [
           "429 is back-pressure. Immediate retries make it worse. Smooth your own demand (limiter, queue), back off politely, and degrade gracefully with fallbacks.",
       },
       {
-        kind: "open",
-        id: "llm-3",
-        prompt:
-          "Design an internal 'LLM gateway' module that the rest of your backend uses instead of calling provider SDKs directly. What is its interface and what responsibilities live inside it?",
-        rubric: [
-          "A provider-agnostic interface (messages, tools, structured output schema, streaming) with adapters per provider.",
-          "Centralizes reliability: timeouts, retries with backoff, fallbacks/model routing.",
-          "Observability: logs/traces of model, prompt version, tokens, cost, latency, errors per request/tenant.",
-          "Avoids a lowest-common-denominator trap: allows provider-specific features (e.g. prompt caching) where needed; prompts/versioning managed outside business code.",
+        kind: "order",
+        id: "llm-x",
+        q: "Order a reliable LLM extraction pipeline for invoices.",
+        items: [
+          "Call the model with a JSON schema (structured output)",
+          "Parse the result into a Pydantic model",
+          "Validate business rules (line items sum to the total, valid dates)",
+          "On failure: one repair retry that includes the validation errors",
+          "Still failing: send it to the human review queue",
+          "Persist the validated invoice and record tokens and cost",
         ],
+        explain: "Constrain, validate twice (types, then business rules), retry once, and keep an explicit failure path. Valid JSON can still be wrong data.",
       },
     ],
   },
@@ -404,16 +414,18 @@ export const AREAS: Area[] = [
           "Without an eval set every RAG change is a guess. Separate retrieval quality from generation quality so you know which stage improved or regressed.",
       },
       {
-        kind: "open",
-        id: "rag-3",
-        prompt:
-          "Describe the ingestion pipeline that turns 10,000 PDFs (some scanned, many with tables) into a searchable index, and how you'd handle documents being updated later.",
-        rubric: [
-          "Parsing step that is layout/table-aware, with OCR for scanned pages; quality issues are detected and surfaced.",
-          "Chunking strategy chosen deliberately (structure-aware/section-based, overlap) with metadata for citations (doc id, page, section) and permissions.",
-          "Asynchronous batch processing (queue/workers) for parsing and embedding, with retries, rate limits and per-document status.",
-          "Re-ingestion is idempotent: content hash / versioning, old chunks replaced atomically, embedding model version recorded for re-embedding.",
-        ],
+        kind: "diagram",
+        id: "rag-x",
+        q: "Complete the query path of a production RAG system.",
+        template: `flowchart LR
+  q([User question]) --> S1["{{S1}}"]
+  S1 --> S2["{{S2}}"]
+  S2 -->|top 50| S3["{{S3}}"]
+  S3 -->|top 8 with chunk ids| S4["{{S4}}"]
+  S4 --> a([Answer with sources])`,
+        slots: { S1: "Query rewrite", S2: "Hybrid retrieval + tenant filter", S3: "Reranker", S4: "LLM: grounded answer + citations" },
+        distractors: ["OCR", "Batch embedding job"],
+        explain: "OCR and batch embedding belong to the ingestion path, not the online query path. Filtering happens inside retrieval, and reranking narrows the candidates down to the context.",
       },
     ],
   },
@@ -453,16 +465,16 @@ export const AREAS: Area[] = [
           "Agent loops need budgets and termination conditions engineered in. Most loop pathologies come from poor tool contracts or missing state, not model size.",
       },
       {
-        kind: "open",
-        id: "agent-3",
-        prompt:
-          "Design the human-in-the-loop part of a support agent that can issue customer refunds. How does approval work technically, and what controls are in place?",
-        rubric: [
-          "Risk tiering: e.g. small refunds auto-approved by policy, larger ones require human approval.",
-          "Agent produces a structured proposed action; execution happens only after approval (agent never holds the raw refund capability unchecked).",
-          "Workflow state is persisted/checkpointed so it pauses and resumes after approval (could be hours later), with timeout/escalation.",
-          "Least-privilege tools, full audit log (who/what/why), and limits (per customer, per day).",
+        kind: "match",
+        id: "agent-x",
+        q: "Match each situation with the right approach.",
+        pairs: [
+          ["Invoice pipeline whose steps never change", "Deterministic workflow with LLM steps"],
+          ["Open-ended research across changing sources", "Agent with a step budget"],
+          ["Agent wants to refund €400", "Human approval at a persisted checkpoint"],
+          ["Agent calls the same search tool 30 times", "Step limit + stop condition + track what was tried"],
         ],
+        explain: "Default to workflows, use agents where the path is unknown, and engineer control in: budgets, checkpoints, approvals.",
       },
     ],
   },
@@ -502,16 +514,20 @@ export const AREAS: Area[] = [
           "Liveness = 'restart me if I'm broken', readiness = 'send me traffic?', startup = 'give me time to boot'. Misconfigured probes cause restart loops.",
       },
       {
-        kind: "open",
-        id: "devops-3",
-        prompt:
-          "Describe the CI/CD pipeline you'd build (e.g. GitHub Actions) for a FastAPI API + background worker + PostgreSQL, from pull request to production.",
-        rubric: [
-          "On PR: lint, type-check, unit + integration tests (e.g. Postgres service container).",
-          "Build an immutable image once, tagged with the commit SHA, and promote the same artifact across environments.",
-          "Database migrations run as an explicit, controlled step and are backward-compatible (expand/contract) so old and new code can coexist.",
-          "Deploy to staging, then production with health checks and a rollback path; secrets come from the platform/secret manager.",
-        ],
+        kind: "diagram",
+        id: "devops-x",
+        q: "Complete the production deployment of a FastAPI API + worker + PostgreSQL.",
+        template: `flowchart TB
+  u([Users]) -->|HTTPS| S1["{{S1}}"]
+  S1 --> S2["{{S2}}"]
+  S2 -->|enqueue| q[(Queue)]
+  S3["{{S3}}"] -->|consume| q
+  S2 -->|SQL| S4[("{{S4}}")]
+  S3 -->|SQL| S4
+  sm[Secret manager] -.->|injected at runtime| S2`,
+        slots: { S1: "Load balancer / Ingress with TLS", S2: "API containers (same image, by commit SHA)", S3: "Worker containers", S4: "Managed PostgreSQL" },
+        distractors: [".env file baked into the image", "Postgres inside the API container"],
+        explain: "Secrets are injected at runtime, never baked into images; the database is managed and separate from stateless containers; API and workers scale independently.",
       },
     ],
   },
@@ -551,16 +567,19 @@ export const AREAS: Area[] = [
           "Context is working memory, not storage. Durable decisions belong in files the agent re-reads. Fresh, focused contexts outperform long, polluted ones.",
       },
       {
-        kind: "open",
-        id: "prompt-3",
-        prompt:
-          "Write (in the box) the prompt you would give a coding agent to add rate limiting to an existing FastAPI service. Write the actual prompt, not a description of it.",
-        rubric: [
-          "Gives context: where in the codebase, existing stack (e.g. Redis available?), relevant files/patterns to follow.",
-          "Specifies behavior precisely: limit key (user/API key/IP), limits, algorithm or acceptable approach, 429 response with Retry-After, which routes.",
-          "States constraints: no new dependencies without asking, keep changes scoped, follow existing conventions.",
-          "Defines acceptance criteria and tests, and asks for a plan/clarifying questions before implementing.",
+        kind: "multi",
+        id: "prompt-x",
+        q: "You ask a coding agent to add rate limiting to an existing FastAPI service. What belongs in the prompt?",
+        options: [
+          "Where in the codebase, the existing stack (Redis available?) and patterns to follow",
+          "Exact behaviour: limit key, limits, 429 with Retry-After, which routes",
+          "'You are a world-class 10x engineer'",
+          "Constraint: no new dependencies without asking first",
+          "Acceptance criteria and the tests to add",
+          "'Be thorough and do your best'",
         ],
+        answers: [0, 1, 3, 4],
+        explain: "Context, precise behaviour, constraints and acceptance criteria produce engineering-grade output. Personas and pep talks don't specify anything.",
       },
     ],
   },
@@ -600,16 +619,18 @@ export const AREAS: Area[] = [
           "Parallelism helps when work is decomposable with stable contracts. Shared, evolving code causes conflicting edits and merge pain; one focused agent is better there.",
       },
       {
-        kind: "open",
-        id: "tools-3",
-        prompt:
-          "An agent produced a 600-line PR implementing a feature you specified. Describe, step by step, how you review it before merging.",
-        rubric: [
-          "Starts from the requirement/plan: does the diff do what was asked and nothing more (scope creep, unnecessary abstraction)?",
-          "Runs tests and reads them critically (do they test behavior, or just mirror implementation / mock everything?).",
-          "Checks for hallucinated or misused APIs, new dependencies, and consistency with existing architecture/conventions.",
-          "Security & edge cases: authz, input validation, injection, secrets, error paths; asks the agent to explain risky parts but verifies independently.",
+        kind: "order",
+        id: "tools-x",
+        q: "An agent opened a 600-line PR for a feature you specified. Order your review.",
+        items: [
+          "Compare the diff with the requirement and plan (scope creep?)",
+          "Run the tests and check they test behaviour, not mocks",
+          "Check for new dependencies and hallucinated APIs",
+          "Security review: authorization, input validation, secrets",
+          "Check architecture consistency and overengineering",
+          "Request changes, or approve and merge",
         ],
+        explain: "Start from what was asked, then prove it works, then check what could hurt you. Green CI only means the agent's own tests pass.",
       },
     ],
   },

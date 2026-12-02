@@ -65,7 +65,6 @@ export default function Dashboard() {
           <ul className="clean">
             {due > 0 && <li><Link href="/review">Review {due} due card{due > 1 ? "s" : ""}</Link> (10–15 min — do this first)</li>}
             {next && <li>Continue <Link href={`/learn/${next.id}`}>the interactive lesson for Module {next.num}: {next.title}</Link> (diagrams, QCU/QCM, ordering, diagram completion)</li>}
-            <li><Link href="/journal">Explain one concept in your own words</Link></li>
           </ul>
         </div>
         <div className="card">
@@ -84,10 +83,10 @@ export default function Dashboard() {
       <h2>How this system works</h2>
       <div className="card">
         <ol className="clean">
-          <li><strong>Assess</strong>: an honest baseline per area, with your confidence compared against your actual score.</li>
+          <li><strong>Assess</strong>: an auto-graded baseline per area (scenarios, diagrams, ordering, matching), with your confidence compared against your actual score.</li>
           <li><strong>Roadmap</strong>: five phases ordered by dependency. Each module is set to deep, standard or fast-track from your score.</li>
           <li><strong>Learn interactively</strong>: every module starts from a real problem. Its lesson alternates concept cards and diagrams with exercises: QCU, QCM, put-in-order, match-the-pairs and complete-the-diagram. A ⇄ switch on each diagram toggles two-way request/response arrows.</li>
-          <li><strong>Mastery gate</strong>: a module is only <em>verified</em> after you (1) pass its lesson with ≥ 80% on the first try, (2) explain it in your own words, (3) complete the practical challenge, and (4) pass a shuffled revision.</li>
+          <li><strong>Mastery gate</strong>: a module is only <em>verified</em> after you (1) pass its lesson with ≥ 80% on the first try, (2) complete the practical challenge, and (3) pass a shuffled revision.</li>
           <li><strong>Remember</strong>: exercises you missed, plus concept cards, come back in your daily review right before you&apos;d forget them.</li>
           <li><strong>Build</strong>: eight projects. The main system evolves v1→v7, and every step is justified in an ADR.</li>
           <li><strong>Mentor loop</strong>: export your report and paste it into your Claude session for critical feedback.</li>

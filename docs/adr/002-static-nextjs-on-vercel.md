@@ -17,5 +17,5 @@ Option 1.
 
 ## Consequences
 - \+ No runtime costs or keys. Every route is static (`○`/`●` in the build output).
-- − No automatic grading of open answers; self-grading plus the mentor report compensates.
+- All exercises (assessment, lessons, revisions) are auto-graded in the browser; there are no free-text answers to grade.
 - Revisit: adding an in-app tutor is a natural Module 5 (LLM gateway) project.

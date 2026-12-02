@@ -19,8 +19,8 @@ export default function MentorExport() {
     <div className="card">
       <h3 style={{ marginTop: 0 }}>Send to your mentor</h3>
       <p className="muted small">
-        Self-grading is a first pass. Copy this report (scores, your open answers, mistakes, progress) and paste it into your
-        Claude session. You'll get a critical review of your actual answers.
+        Optional: copy this report (scores, mistakes, progress) and paste it into a Claude session to get a review of your gaps
+        and what to work on next.
       </p>
       <div className="row">
         <button className="btn" onClick={async () => { await navigator.clipboard.writeText(md); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>

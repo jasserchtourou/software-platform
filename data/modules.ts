@@ -77,7 +77,7 @@ export const MODULES: Module[] = [
       ],
     },
     challenge:
-      "Take the contract Q&A pilot. Produce: (1) 8 functional + 6 non-functional requirements with numbers, (2) a C4 context and container diagram in Mermaid, (3) three ADRs: architecture style, database choice, LLM provider strategy. Then argue against your own ADR-001 in 5 sentences.",
+      "Take the contract Q&A pilot. Produce: (1) 8 functional + 6 non-functional requirements with numbers, (2) a C4 context and container diagram in Mermaid, (3) three ADRs: architecture style, database choice, LLM provider strategy.",
     checks: [
       { q: "What makes a decision 'architectural'?", a: "It is expensive to change later and affects many parts of the system or its quality attributes (scalability, security, cost, team structure)." },
       { q: "Dependency Injection vs Dependency Inversion?", a: "DIP is a design principle: high-level modules depend on abstractions they own. DI is a technique for supplying implementations from outside (constructor/params/container). DI is one way to realise DIP." },

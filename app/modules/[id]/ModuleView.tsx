@@ -1,20 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { moduleById } from "@/data/modules";
 import { GLOSSARY } from "@/data/glossary";
 import { lessonFor, PASS_SCORE } from "@/data/lessons";
 import { KIND_LABEL, isExercise } from "@/data/lessons/types";
-import { useStore, uid, type ModuleProgress } from "@/lib/store";
+import { useStore, type ModuleProgress } from "@/lib/store";
 import { getModule, missingPrereqs, moduleScore, moduleStatus, trackAdvice, trackFor } from "@/lib/learning";
 import Mermaid from "@/components/Mermaid";
 
 export default function ModuleView({ id }: { id: string }) {
   const m = moduleById(id);
   const { state, update } = useStore();
-  const [explain, setExplain] = useState("");
-  const [revealed, setRevealed] = useState(false);
   if (!m) return <p>Module not found.</p>;
 
   const p = getModule(state, m.id);
@@ -23,7 +20,6 @@ export default function ModuleView({ id }: { id: string }) {
   const track = trackFor(score);
   const missing = missingPrereqs(state, m.id);
   const terms = GLOSSARY.filter((t) => t.module === m.id);
-  const explains = state.journal.filter((j) => j.type === "explain" && j.module === m.id);
   const steps = lessonFor(m.id);
   const exercises = steps.filter(isExercise);
   const concepts = steps.length - exercises.length;
@@ -35,16 +31,7 @@ export default function ModuleView({ id }: { id: string }) {
   const setP = (patch: Partial<ModuleProgress>) =>
     update((s) => ({ ...s, modules: { ...s.modules, [m.id]: { ...getModule(s, m.id), ...patch } } }));
 
-  const saveExplain = () => {
-    update((s) => ({
-      ...s,
-      journal: [...s.journal, { id: uid(), type: "explain", title: `Module ${m.num}: ${m.title}`, module: m.id, body: explain.trim(), createdAt: new Date().toISOString() }],
-      modules: { ...s.modules, [m.id]: { ...getModule(s, m.id), started: true, explained: true } },
-    }));
-    setRevealed(true);
-  };
-
-  const canRevise = p.learned && p.explained && p.challenge;
+  const canRevise = p.learned && p.challenge;
 
   return (
     <>
@@ -115,7 +102,7 @@ export default function ModuleView({ id }: { id: string }) {
       {steps.length > 0 && (
         <>
           <h2>Mastery gate</h2>
-          <p className="muted">Reading isn&apos;t understanding. The module is <strong>verified</strong> when all four steps are done.</p>
+          <p className="muted">Reading isn&apos;t understanding. The module is <strong>verified</strong> when all three steps are done.</p>
 
           <div className="card">
             <div className="row between">
@@ -125,40 +112,21 @@ export default function ModuleView({ id }: { id: string }) {
           </div>
 
           <div className="card">
-            <div><span className="order-num">{p.explained ? "✓" : 2}</span> <strong>Explain it in your own words</strong> without looking anything up, then compare with the reference points.</div>
-            {!revealed && (
-              <>
-                <textarea style={{ marginTop: 10 }} value={explain} onChange={(e) => setExplain(e.target.value)} placeholder={`Explain the core ideas of "${m.title}" as if teaching a junior engineer. Include one trade-off and one example from the problem above.`} />
-                <div className="row" style={{ marginTop: 8 }}>
-                  <button className="btn" disabled={explain.trim().length < 150} onClick={saveExplain}>Save & compare</button>
-                  <span className="muted small">{explain.trim().length}/150 characters minimum{explains.length > 0 && ` · ${explains.length} earlier explanation(s) in your journal`}</span>
-                </div>
-              </>
-            )}
-            {revealed && (
-              <div className="explain">
-                <strong>Which of these did your explanation capture?</strong>
-                <ul className="clean small">{m.checks.map((c) => <li key={c.q}><strong>{c.q}</strong> {c.a}</li>)}</ul>
-              </div>
-            )}
-          </div>
-
-          <div className="card">
             <label className="check">
               <input type="checkbox" checked={p.challenge} onChange={(e) => setP({ challenge: e.target.checked, started: true })} />
-              <span><strong>3. Practical challenge completed</strong></span>
+              <span><strong>2. Practical challenge completed</strong></span>
             </label>
             <p>{m.challenge}</p>
-            <textarea style={{ minHeight: 80 }} value={p.notes} onChange={(e) => setP({ notes: e.target.value })} placeholder="Repo link, what you built, what went wrong, what you'd do differently…" />
+            <input type="text" value={p.notes} onChange={(e) => setP({ notes: e.target.value })} placeholder="Optional: link to your repo or branch" />
           </div>
 
           <div className="card">
             <div className="row between">
-              <span><span className="order-num">{p.revision ? "✓" : 4}</span> <strong>Pass the revision</strong>: all exercises shuffled, no concept cards, ≥ {PASS_SCORE}%</span>
+              <span><span className="order-num">{p.revision ? "✓" : 3}</span> <strong>Pass the revision</strong>: all exercises shuffled, no concept cards, ≥ {PASS_SCORE}%</span>
               {canRevise ? (
                 <Link className="btn ghost" href={`/revise/${m.id}`}>{p.revision ? "Revise again" : "Start revision"}</Link>
               ) : (
-                !p.revision && <span className="muted small">Unlocks after steps 1–3 (best done a day later)</span>
+                !p.revision && <span className="muted small">Unlocks after steps 1 and 2 (best done a day later)</span>
               )}
             </div>
           </div>

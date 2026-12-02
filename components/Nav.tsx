@@ -11,7 +11,7 @@ const LINKS = [
   { href: "/roadmap", label: "Roadmap" },
   { href: "/modules", label: "Modules" },
   { href: "/review", label: "Review" },
-  { href: "/journal", label: "Journal & ADRs" },
+  { href: "/journal", label: "ADRs" },
   { href: "/projects", label: "Projects" },
   { href: "/glossary", label: "Glossary" },
 ];

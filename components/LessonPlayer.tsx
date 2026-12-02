@@ -108,7 +108,7 @@ export default function LessonPlayer({ id, mode }: { id: string; mode: "lesson" 
           <p>
             {pass
               ? mode === "lesson"
-                ? "Lesson passed. Step 1 of the mastery gate is done. Next, explain the module in your own words and do the practical challenge."
+                ? "Lesson passed. Step 1 of the mastery gate is done. Next: the practical challenge."
                 : getModule(state, id).learned
                   ? "Revision passed. Recalling it after a gap is what makes it stick."
                   : "Good score, but finish the lesson itself first to unlock the revision step."
